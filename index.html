@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Theory of Computing — Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #12121a;
+      --border: #1e1e2e;
+      --accent: #00ffcc;
+      --accent2: #7c5cff;
+      --accent3: #ff5c8a;
+      --text: #e0e0f0;
+      --muted: #6060a0;
+      --card-bg: #13131e;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,255,204,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,204,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 0 20px; position: relative; z-index: 1; }
+
+    /* HEADER */
+    header {
+      padding: 48px 20px 20px;
+      text-align: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .lab-tag {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      padding: 4px 14px;
+      border-radius: 2px;
+      margin-bottom: 20px;
+      animation: pulse-border 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse-border {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(0,255,204,0.3); }
+      50% { box-shadow: 0 0 0 6px rgba(0,255,204,0); }
+    }
+
+    header h1 {
+      font-size: clamp(2rem, 6vw, 3.8rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -1px;
+      background: linear-gradient(135deg, #fff 0%, var(--accent) 60%, var(--accent2) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 16px;
+    }
+
+    header p {
+      font-size: 1rem;
+      color: var(--muted);
+      max-width: 520px;
+      margin: 0 auto 40px;
+      line-height: 1.6;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* DIVIDER */
+    .divider {
+      width: 100%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border), transparent);
+      margin: 8px 0 48px;
+    }
+
+    /* PRACTICALS GRID */
+    .section-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 28px;
+      padding-left: 4px;
+    }
+
+    .practicals-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+      padding-bottom: 60px;
+    }
+
+    .practical-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      cursor: pointer;
+      text-decoration: none;
+      color: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: all 0.25s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .practical-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.3s;
+      border-radius: 12px;
+    }
+
+    .practical-card:nth-child(1)::before { background: radial-gradient(ellipse at top left, rgba(0,255,204,0.08), transparent 70%); }
+    .practical-card:nth-child(2)::before { background: radial-gradient(ellipse at top left, rgba(124,92,255,0.08), transparent 70%); }
+    .practical-card:nth-child(3)::before { background: radial-gradient(ellipse at top left, rgba(255,92,138,0.08), transparent 70%); }
+    .practical-card:nth-child(4)::before { background: radial-gradient(ellipse at top left, rgba(255,200,60,0.08), transparent 70%); }
+    .practical-card:nth-child(5)::before { background: radial-gradient(ellipse at top left, rgba(60,200,255,0.08), transparent 70%); }
+
+    .practical-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(255,255,255,0.12);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+    }
+
+    .practical-card:hover::before { opacity: 1; }
+
+    .card-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 2px;
+    }
+
+    .card-icon {
+      font-size: 2.4rem;
+      line-height: 1;
+    }
+
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      line-height: 1.3;
+      color: #fff;
+    }
+
+    .card-desc {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.55;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .card-tag {
+      align-self: flex-start;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-top: auto;
+    }
+
+    .practical-card:nth-child(1) .card-tag { background: rgba(0,255,204,0.1); color: var(--accent); }
+    .practical-card:nth-child(2) .card-tag { background: rgba(124,92,255,0.1); color: var(--accent2); }
+    .practical-card:nth-child(3) .card-tag { background: rgba(255,92,138,0.1); color: var(--accent3); }
+    .practical-card:nth-child(4) .card-tag { background: rgba(255,200,60,0.1); color: #ffc83c; }
+    .practical-card:nth-child(5) .card-tag { background: rgba(60,200,255,0.1); color: #3cc8ff; }
+
+    .arrow {
+      position: absolute;
+      bottom: 22px;
+      right: 22px;
+      font-size: 1rem;
+      color: var(--muted);
+      transition: transform 0.2s, color 0.2s;
+    }
+    .practical-card:hover .arrow { transform: translate(3px,-3px); color: #fff; }
+
+    /* FOOTER */
+    footer {
+      text-align: center;
+      padding: 20px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Entrance animation */
+    .practical-card {
+      opacity: 0;
+      animation: fadeUp 0.5s ease forwards;
+    }
+    .practical-card:nth-child(1) { animation-delay: 0.05s; }
+    .practical-card:nth-child(2) { animation-delay: 0.12s; }
+    .practical-card:nth-child(3) { animation-delay: 0.19s; }
+    .practical-card:nth-child(4) { animation-delay: 0.26s; }
+    .practical-card:nth-child(5) { animation-delay: 0.33s; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 600px) {
+      header { padding: 32px 16px 16px; }
+      .practicals-grid { grid-template-columns: 1fr; }
+      header h1 { font-size: 2rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="lab-tag">TOC Lab </div>
+  <h1>Theory of Computing<br>Interactive Lab</h1>
+  <p>// 5 hands-on practicals to understand automata, grammars & computation visually</p>
+  <div class="divider"></div>
+</header>
+
+<div class="container">
+  <p class="section-label">// Select a practical to begin</p>
+
+  <div class="practicals-grid">
+
+    <a href="practicals/p1-dfa.html" class="practical-card">
+      <span class="card-num">PRACTICAL — 01</span>
+      <div class="card-icon">🔵</div>
+      <div class="card-title">DFA Simulator</div>
+      <div class="card-desc">Build & simulate a Deterministic Finite Automaton. Define states, transitions, and test any input string step-by-step.</div>
+      <span class="card-tag">Automata</span>
+      <span class="arrow">↗</span>
+    </a>
+
+    <a href="practicals/p2-nfa.html" class="practical-card">
+      <span class="card-num">PRACTICAL — 02</span>
+      <div class="card-icon">🔶</div>
+      <div class="card-title">NFA → DFA Converter</div>
+      <div class="card-desc">Convert a Non-Deterministic Finite Automaton to DFA using subset construction. Visualize all epsilon closures.</div>
+      <span class="card-tag">Conversion</span>
+      <span class="arrow">↗</span>
+    </a>
+
+    <a href="practicals/p3-regex.html" class="practical-card">
+      <span class="card-num">PRACTICAL — 03</span>
+      <div class="card-icon">🔴</div>
+      <div class="card-title">Regex ↔ Language Tester</div>
+      <div class="card-desc">Test regular expressions against strings. Visualize which part of the pattern matched and generate example strings.</div>
+      <span class="card-tag">Regular Lang</span>
+      <span class="arrow">↗</span>
+    </a>
+
+    <a href="practicals/p4-pda.html" class="practical-card">
+      <span class="card-num">PRACTICAL — 04</span>
+      <div class="card-icon">📚</div>
+      <div class="card-title">Pushdown Automata (PDA)</div>
+      <div class="card-desc">Simulate a PDA for context-free languages. Watch the stack grow and shrink as it processes each input symbol.</div>
+      <span class="card-tag">CFL & Stack</span>
+      <span class="arrow">↗</span>
+    </a>
+
+    <a href="practicals/p5-turing.html" class="practical-card">
+      <span class="card-num">PRACTICAL — 05</span>
+      <div class="card-icon">⚙️</div>
+      <div class="card-title">Turing Machine Simulator</div>
+      <div class="card-desc">Run a Turing Machine on a tape. Step through transitions, watch the head move, and see accept/reject states in real time.</div>
+      <span class="card-tag">Computability</span>
+      <span class="arrow">↗</span>
+    </a>
+
+  </div>
+</div>
+
+<footer>
+  Theory of Computing Interactive Lab &nbsp;·&nbsp; Developed by Yash Jain
+</footer>
+
+</body>
+</html>

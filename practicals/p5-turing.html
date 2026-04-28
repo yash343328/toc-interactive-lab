@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>P5 — Turing Machine | TOC Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/shared.css"/>
+  <style>
+    .tm-tape-wrap {
+      overflow-x: auto;
+      padding: 20px 10px;
+      background: rgba(0,0,0,0.3);
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .tm-tape {
+      display: flex;
+      gap: 3px;
+      min-width: max-content;
+      justify-content: center;
+      padding: 0 20px;
+    }
+    .tm-cell {
+      width: 48px;
+      height: 48px;
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.15rem;
+      font-weight: 700;
+      transition: all 0.3s ease;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .tm-cell.head {
+      border-color: var(--accent);
+      background: rgba(0,255,204,0.12);
+      color: var(--accent);
+      box-shadow: 0 0 16px rgba(0,255,204,0.25);
+    }
+    .tm-cell.written {
+      border-color: var(--accent2);
+      background: rgba(124,92,255,0.08);
+      color: var(--accent2);
+    }
+    .tm-cell.blank { color: var(--muted); }
+    .head-arrow {
+      position: absolute;
+      top: -22px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.9rem;
+      color: var(--accent);
+    }
+    .tm-rule {
+      display: grid;
+      grid-template-columns: 1fr 1fr 60px 1fr 1fr;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 12px;
+      background: rgba(0,0,0,0.2);
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      margin-bottom: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+    }
+    .tm-rule .arrow { color: var(--muted); text-align: center; }
+    .tm-rule .state-col { color: var(--accent2); }
+    .tm-rule .sym-col   { color: var(--accent); }
+    .tm-rule .dir-col   { color: var(--warning); text-align: center; }
+    .dir-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 40px; height: 32px; border-radius: 6px; cursor: pointer;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.9rem;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      transition: all 0.2s;
+    }
+    .dir-btn.active { border-color: var(--accent); background: rgba(0,255,204,0.1); color: var(--accent); }
+    .speed-slider { width: 100%; }
+    .config-row { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 12px; }
+    .config-item { font-family: 'JetBrains Mono', monospace; font-size: 0.88rem; }
+    .config-item .label { color: var(--muted); font-size: 0.75rem; margin-bottom: 2px; }
+    .config-item .val { color: var(--accent); font-weight: 700; }
+  </style>
+</head>
+<body>
+
+<nav class="top-nav">
+  <a href="../index.html" class="back-btn">← Back</a>
+  <span class="nav-title">Turing Machine Simulator</span>
+  <span class="nav-badge">Practical 05</span>
+</nav>
+
+<div class="container" style="padding-bottom:60px">
+  <div class="page-header">
+    <div class="practical-num">// Practical — 05</div>
+    <h1>Turing Machine</h1>
+    <p>// The most powerful computational model. Simulates any algorithm. Watch the head read, write, and move.</p>
+  </div>
+
+  <div class="theory-box">
+    <h3>// Theory</h3>
+    <p>A TM is a 7-tuple M = (Q, Σ, Γ, δ, q₀, q_acc, q_rej):</p>
+    <ul>
+      <li>Infinite tape with cells, each containing a symbol from Γ (includes blank ␣)</li>
+      <li>Read/Write head can move LEFT or RIGHT</li>
+      <li>δ(state, read_sym) → (new_state, write_sym, direction)</li>
+      <li>Halts when reaching q_accept or q_reject</li>
+    </ul>
+    <p style="margin-top:8px">Use <code style="color:var(--accent)">_</code> or <code style="color:var(--accent)">B</code> for blank symbol in inputs.</p>
+  </div>
+
+  <!-- Examples -->
+  <div class="panel">
+    <div class="panel-title">// Load Pre-built Turing Machines</div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="loadAnBnCn()">aⁿbⁿ recognizer</button>
+      <button class="btn btn-secondary" onclick="loadUnary()">Unary increment (1ⁿ → 1ⁿ⁺¹)</button>
+      <button class="btn btn-secondary" onclick="loadReverse()">Copy marker (a#)</button>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div>
+      <div class="panel">
+        <div class="panel-title">// Machine Definition</div>
+        <div class="form-group"><label>States</label><input type="text" id="tm-states" placeholder="q0, q1, q_acc, q_rej" value="q0, q1, q2, q_acc, q_rej"/></div>
+        <div class="form-group"><label>Input Alphabet Σ (no blank)</label><input type="text" id="tm-alpha" placeholder="a, b" value="a, b"/></div>
+        <div class="form-group"><label>Tape Alphabet Γ (include X, Y for marking)</label><input type="text" id="tm-tape-alpha" placeholder="a, b, X, Y, _" value="a, b, X, Y, _"/></div>
+        <div class="form-group"><label>Start State</label><input type="text" id="tm-start" placeholder="q0" value="q0"/></div>
+        <div class="form-group"><label>Accept State</label><input type="text" id="tm-accept" placeholder="q_acc" value="q_acc"/></div>
+        <div class="form-group"><label>Reject State</label><input type="text" id="tm-reject" placeholder="q_rej" value="q_rej"/></div>
+        <button class="btn btn-primary" onclick="buildTM()">Build TM</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel" id="tm-trans-panel" style="display:none">
+        <div class="panel-title">// Add Transition</div>
+        <div class="form-group"><label>Current State</label><select id="tt-from"></select></div>
+        <div class="form-group"><label>Read Symbol</label><select id="tt-read"></select></div>
+        <div class="form-group"><label>Write Symbol</label><select id="tt-write"></select></div>
+        <div class="form-group">
+          <label>Move Direction</label>
+          <div style="display:flex;gap:8px;margin-top:6px">
+            <div class="dir-btn active" id="dir-L" onclick="setDir('L')">← L</div>
+            <div class="dir-btn" id="dir-R" onclick="setDir('R')">R →</div>
+            <div class="dir-btn" id="dir-S" onclick="setDir('S')">S</div>
+          </div>
+        </div>
+        <div class="form-group"><label>Next State</label><select id="tt-to"></select></div>
+        <button class="btn btn-primary" onclick="addTMTrans()">Add Rule</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules list -->
+  <div class="panel" id="tm-rules-panel" style="display:none">
+    <div class="panel-title">// Transition Rules</div>
+    <div id="tm-rules-list"></div>
+  </div>
+
+  <!-- Simulator -->
+  <div class="panel" id="tm-sim-panel" style="display:none">
+    <div class="panel-title">// Simulation</div>
+    <div class="two-col">
+      <div class="form-group">
+        <label>Input String (tape)</label>
+        <input type="text" id="tm-input" placeholder="e.g. aabb"/>
+      </div>
+      <div class="form-group">
+        <label>Animation Speed</label>
+        <input type="range" class="speed-slider" id="tm-speed" min="50" max="800" value="400"/>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--muted);margin-top:4px">Fast ←→ Slow</div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="run-btn" onclick="runTM()">▶ Run</button>
+      <button class="btn btn-secondary" onclick="stepTM()">Step →</button>
+      <button class="btn btn-danger" onclick="resetTM()">Reset</button>
+    </div>
+  </div>
+
+  <!-- Tape visualization -->
+  <div class="panel" id="tm-viz-panel" style="display:none">
+    <div class="panel-title">// Tape View</div>
+    <div class="tm-tape-wrap">
+      <div class="tm-tape" id="tm-tape"></div>
+    </div>
+
+    <div class="config-row">
+      <div class="config-item"><div class="label">STATE</div><div class="val" id="disp-state">—</div></div>
+      <div class="config-item"><div class="label">HEAD POS</div><div class="val" id="disp-head">—</div></div>
+      <div class="config-item"><div class="label">STEP</div><div class="val" id="disp-step">—</div></div>
+      <div class="config-item"><div class="label">READING</div><div class="val" id="disp-read">—</div></div>
+    </div>
+
+    <div id="tm-result" style="margin-top:14px"></div>
+  </div>
+
+  <!-- Log -->
+  <div class="panel" id="tm-log-panel" style="display:none">
+    <div class="panel-title">// Execution Log</div>
+    <div class="step-log" id="tm-log"></div>
+  </div>
+</div>
+
+<script>
+let tm = { states:[], alpha:[], tapeAlpha:[], start:'', accept:'', reject:'', trans:{} };
+let tmsim = { state:'', tape:[], head:0, step:0, running:false, interval:null };
+let selectedDir = 'L';
+
+function getList(id) {
+  return document.getElementById(id).value.split(',').map(s=>s.trim()).filter(Boolean);
+}
+
+function setDir(d) {
+  selectedDir = d;
+  ['L','R','S'].forEach(x => document.getElementById('dir-'+x).classList.toggle('active', x===d));
+}
+
+function buildTM() {
+  tm.states    = getList('tm-states');
+  tm.alpha     = getList('tm-alpha');
+  tm.tapeAlpha = getList('tm-tape-alpha');
+  tm.start     = document.getElementById('tm-start').value.trim();
+  tm.accept    = document.getElementById('tm-accept').value.trim();
+  tm.reject    = document.getElementById('tm-reject').value.trim();
+  tm.trans     = {};
+
+  const allSyms = [...new Set([...tm.tapeAlpha, '_', 'B'])];
+  const stateOpts = tm.states.map(s=>`<option>${s}</option>`).join('');
+  const symOpts   = allSyms.map(s=>`<option>${s}</option>`).join('');
+
+  ['tt-from','tt-to'].forEach(id => document.getElementById(id).innerHTML = stateOpts);
+  ['tt-read','tt-write'].forEach(id => document.getElementById(id).innerHTML = symOpts);
+
+  document.getElementById('tm-trans-panel').style.display = 'block';
+  document.getElementById('tm-rules-panel').style.display = 'block';
+  document.getElementById('tm-sim-panel').style.display  = 'block';
+  renderTMRules();
+}
+
+function addTMTrans() {
+  const key = `${document.getElementById('tt-from').value},${document.getElementById('tt-read').value}`;
+  tm.trans[key] = {
+    write: document.getElementById('tt-write').value,
+    dir:   selectedDir,
+    to:    document.getElementById('tt-to').value
+  };
+  renderTMRules();
+}
+
+function renderTMRules() {
+  const div = document.getElementById('tm-rules-list');
+  const entries = Object.entries(tm.trans);
+  if (!entries.length) { div.innerHTML = '<p style="color:var(--muted);font-family:\'JetBrains Mono\',monospace;font-size:0.82rem">No rules yet.</p>'; return; }
+  div.innerHTML = entries.map(([k,v]) => {
+    const [from, read] = k.split(',');
+    return `<div class="tm-rule">
+      <span class="state-col">${from}</span>
+      <span class="sym-col">${read}</span>
+      <span class="arrow">→</span>
+      <span class="sym-col">${v.write}</span>
+      <span class="dir-col">${v.dir} &nbsp; <span class="state-col">${v.to}</span></span>
+      <button class="btn btn-danger" style="padding:2px 8px;font-size:10px;grid-column:span 5;margin-top:4px;width:fit-content" onclick="delTMRule('${k}')">Delete</button>
+    </div>`;
+  }).join('');
+}
+
+function delTMRule(k) { delete tm.trans[k]; renderTMRules(); }
+
+function initTMSim() {
+  const inp = document.getElementById('tm-input').value;
+  tmsim.tape  = ['_', '_', '_', ...inp.split(''), '_', '_', '_', '_', '_'];
+  tmsim.head  = 3; // start at first real char
+  tmsim.state = tm.start;
+  tmsim.step  = 0;
+  tmsim.running = true;
+
+  document.getElementById('tm-viz-panel').style.display = 'block';
+  document.getElementById('tm-log-panel').style.display = 'block';
+  document.getElementById('tm-log').innerHTML = '';
+  document.getElementById('tm-result').innerHTML = '';
+
+  renderTMTape();
+  updateDisplay();
+  addTMLog(`Init: state=${tm.start}, tape="${inp}"`, 'highlight');
+}
+
+function runTM() {
+  initTMSim();
+  const speed = 850 - parseInt(document.getElementById('tm-speed').value);
+  if (tmsim.interval) clearInterval(tmsim.interval);
+  document.getElementById('run-btn').textContent = '⏸ Running...';
+
+  tmsim.interval = setInterval(() => {
+    if (!tmsim.running) {
+      clearInterval(tmsim.interval);
+      document.getElementById('run-btn').textContent = '▶ Run';
+      return;
+    }
+    const done = doTMStep();
+    if (done) {
+      clearInterval(tmsim.interval);
+      document.getElementById('run-btn').textContent = '▶ Run';
+    }
+  }, speed);
+}
+
+function stepTM() {
+  if (!tmsim.running && tmsim.step === 0) { initTMSim(); return; }
+  doTMStep();
+}
+
+function doTMStep() {
+  if (!tmsim.running) return true;
+
+  // Expand tape if needed
+  if (tmsim.head < 0) { tmsim.tape.unshift('_'); tmsim.head = 0; }
+  if (tmsim.head >= tmsim.tape.length) tmsim.tape.push('_');
+
+  const read = tmsim.tape[tmsim.head] || '_';
+  const key  = `${tmsim.state},${read}`;
+  const rule = tm.trans[key];
+
+  tmsim.step++;
+
+  if (!rule) {
+    addTMLog(`No rule for (${tmsim.state}, "${read}") — implicit reject`, 'error');
+    tmsim.state = tm.reject;
+    updateDisplay();
+    renderTMTape();
+    showTMResult();
+    return true;
+  }
+
+  tmsim.tape[tmsim.head] = rule.write;
+  const prevState = tmsim.state;
+  tmsim.state = rule.to;
+
+  addTMLog(`Step ${tmsim.step}: (${prevState}, ${read}) → write:${rule.write} move:${rule.dir} → ${rule.to}`);
+
+  if (rule.dir === 'R') tmsim.head++;
+  else if (rule.dir === 'L') tmsim.head--;
+
+  renderTMTape();
+  updateDisplay();
+
+  if (tmsim.state === tm.accept || tmsim.state === tm.reject) {
+    showTMResult();
+    tmsim.running = false;
+    return true;
+  }
+
+  if (tmsim.step > 1000) {
+    addTMLog('Max steps reached — possible infinite loop', 'error');
+    tmsim.running = false;
+    return true;
+  }
+
+  return false;
+}
+
+function showTMResult() {
+  const acc = tmsim.state === tm.accept;
+  document.getElementById('tm-result').innerHTML =
+    `<div class="result-box ${acc?'result-accept':'result-reject'}">
+      ${acc ? `✓ ACCEPTED — halted in accept state "${tm.accept}"` : `✗ REJECTED — halted in reject state "${tmsim.state}"`}
+      <br><small>Steps: ${tmsim.step} | Tape: ${tmsim.tape.join('')}</small>
+    </div>`;
+  addTMLog(acc ? 'ACCEPTED ✓' : 'REJECTED ✗', acc ? 'success' : 'error');
+}
+
+function renderTMTape() {
+  const tapeEl = document.getElementById('tm-tape');
+  // Show window around head
+  const start = Math.max(0, tmsim.head - 6);
+  const end   = Math.min(tmsim.tape.length - 1, tmsim.head + 8);
+
+  let html = '';
+  for (let i = start; i <= end; i++) {
+    const sym = tmsim.tape[i] || '_';
+    const isHead = i === tmsim.head;
+    let cls = 'tm-cell';
+    if (isHead) cls += ' head';
+    else if (sym !== '_') cls += ' written';
+    else cls += ' blank';
+    html += `<div class="${cls}">
+      ${isHead ? '<span class="head-arrow">▼</span>' : ''}
+      ${sym}
+    </div>`;
+  }
+  tapeEl.innerHTML = html;
+  // Scroll head into view
+  const headEl = tapeEl.querySelector('.head');
+  if (headEl) headEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+}
+
+function updateDisplay() {
+  document.getElementById('disp-state').textContent = tmsim.state;
+  document.getElementById('disp-head').textContent  = tmsim.head;
+  document.getElementById('disp-step').textContent  = tmsim.step;
+  document.getElementById('disp-read').textContent  = tmsim.tape[tmsim.head] || '_';
+
+  document.getElementById('disp-state').style.color =
+    tmsim.state === tm.accept ? 'var(--success)' :
+    tmsim.state === tm.reject ? 'var(--error)' : 'var(--accent)';
+}
+
+function resetTM() {
+  if (tmsim.interval) clearInterval(tmsim.interval);
+  tmsim = { state:'', tape:[], head:0, step:0, running:false, interval:null };
+  document.getElementById('tm-viz-panel').style.display = 'none';
+  document.getElementById('tm-log-panel').style.display = 'none';
+  document.getElementById('run-btn').textContent = '▶ Run';
+}
+
+function addTMLog(msg, cls='') {
+  const log = document.getElementById('tm-log');
+  log.innerHTML += `<div class="log-entry ${cls}">&gt; ${msg}</div>`;
+  log.scrollTop = log.scrollHeight;
+}
+
+// Pre-built TMs
+function loadAnBnCn() {
+  document.getElementById('tm-states').value     = 'q0, q1, q2, q3, q4, q_acc, q_rej';
+  document.getElementById('tm-alpha').value      = 'a, b';
+  document.getElementById('tm-tape-alpha').value = 'a, b, X, Y, _';
+  document.getElementById('tm-start').value      = 'q0';
+  document.getElementById('tm-accept').value     = 'q_acc';
+  document.getElementById('tm-reject').value     = 'q_rej';
+  buildTM();
+  // TM for a^n b^n: mark an 'a' with X, then mark a 'b' with Y, repeat
+  tm.trans = {
+    'q0,a':  { write:'X', dir:'R', to:'q1' },
+    'q0,Y':  { write:'Y', dir:'R', to:'q3' },
+    'q0,_':  { write:'_', dir:'R', to:'q_acc' },
+    'q1,a':  { write:'a', dir:'R', to:'q1' },
+    'q1,Y':  { write:'Y', dir:'R', to:'q1' },
+    'q1,b':  { write:'Y', dir:'L', to:'q2' },
+    'q2,a':  { write:'a', dir:'L', to:'q2' },
+    'q2,Y':  { write:'Y', dir:'L', to:'q2' },
+    'q2,X':  { write:'X', dir:'R', to:'q0' },
+    'q3,Y':  { write:'Y', dir:'R', to:'q3' },
+    'q3,_':  { write:'_', dir:'R', to:'q_acc' },
+    'q3,b':  { write:'b', dir:'R', to:'q_rej' },
+  };
+  renderTMRules();
+  document.getElementById('tm-input').value = 'aaabbb';
+}
+
+function loadUnary() {
+  document.getElementById('tm-states').value     = 'q0, q_acc, q_rej';
+  document.getElementById('tm-alpha').value      = '1';
+  document.getElementById('tm-tape-alpha').value = '1, _';
+  document.getElementById('tm-start').value      = 'q0';
+  document.getElementById('tm-accept').value     = 'q_acc';
+  document.getElementById('tm-reject').value     = 'q_rej';
+  buildTM();
+  // Move right to end, add a 1
+  tm.trans = {
+    'q0,1': { write:'1', dir:'R', to:'q0' },
+    'q0,_': { write:'1', dir:'R', to:'q_acc' },
+  };
+  renderTMRules();
+  document.getElementById('tm-input').value = '1111';
+}
+
+function loadReverse() {
+  document.getElementById('tm-states').value     = 'q0, q1, q_acc, q_rej';
+  document.getElementById('tm-alpha').value      = 'a';
+  document.getElementById('tm-tape-alpha').value = 'a, #, _';
+  document.getElementById('tm-start').value      = 'q0';
+  document.getElementById('tm-accept').value     = 'q_acc';
+  document.getElementById('tm-reject').value     = 'q_rej';
+  buildTM();
+  // Simple marker TM: scan to end, write #
+  tm.trans = {
+    'q0,a': { write:'a', dir:'R', to:'q0' },
+    'q0,_': { write:'#', dir:'R', to:'q_acc' },
+  };
+  renderTMRules();
+  document.getElementById('tm-input').value = 'aaa';
+}
+</script>
+</body>
+</html>

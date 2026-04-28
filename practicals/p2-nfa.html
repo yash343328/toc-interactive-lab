@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>P2 — NFA→DFA | TOC Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/shared.css"/>
+  <style>
+    .epsilon-note { color: var(--warning); font-size:0.78rem; font-family:'JetBrains Mono',monospace; }
+    .subset-table-wrap { overflow-x:auto; }
+    .dfa-state-new { color: var(--accent); }
+    .dfa-state-accept { color: var(--success); }
+  </style>
+</head>
+<body>
+
+<nav class="top-nav">
+  <a href="../index.html" class="back-btn">← Back</a>
+  <span class="nav-title">NFA → DFA Converter</span>
+  <span class="nav-badge">Practical 02</span>
+</nav>
+
+<div class="container" style="padding-bottom:60px">
+  <div class="page-header">
+    <div class="practical-num">// Practical — 02</div>
+    <h1>NFA → DFA Conversion</h1>
+    <p>// Use subset construction (powerset) to convert an NFA (with ε-moves) to an equivalent DFA.</p>
+  </div>
+
+  <div class="theory-box">
+    <h3>// Theory — Subset Construction</h3>
+    <p>Every NFA has an equivalent DFA. The algorithm:</p>
+    <ul>
+      <li>Start from ε-closure of NFA's start state → becomes DFA start state</li>
+      <li>For each DFA state (a set of NFA states) and symbol: compute MOVE then ε-closure</li>
+      <li>A DFA state is accepting if it contains any NFA accept state</li>
+      <li>Repeat until no new DFA states are created</li>
+    </ul>
+    <p style="margin-top:8px" class="epsilon-note">⚠ Use "ε" (epsilon) for epsilon transitions, or type "eps"</p>
+  </div>
+
+  <!-- Example loader -->
+  <div class="panel">
+    <div class="panel-title">// Quick Load Example</div>
+    <p style="font-family:'JetBrains Mono',monospace;font-size:0.82rem;color:var(--muted);margin-bottom:12px">NFA accepting strings containing "ab"</p>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="loadExample1()">Example 1: Contains "ab"</button>
+      <button class="btn btn-secondary" onclick="loadExample2()">Example 2: Ends with "a" or "b"</button>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div>
+      <div class="panel">
+        <div class="panel-title">// NFA Definition</div>
+        <div class="form-group">
+          <label>States (comma-separated)</label>
+          <input type="text" id="nfa-states" placeholder="q0, q1, q2"/>
+        </div>
+        <div class="form-group">
+          <label>Alphabet (no ε, comma-separated)</label>
+          <input type="text" id="nfa-alpha" placeholder="a, b"/>
+        </div>
+        <div class="form-group">
+          <label>Start State</label>
+          <input type="text" id="nfa-start" placeholder="q0"/>
+        </div>
+        <div class="form-group">
+          <label>Accept States (comma-separated)</label>
+          <input type="text" id="nfa-accept" placeholder="q2"/>
+        </div>
+        <button class="btn btn-primary" onclick="buildNFA()">Build NFA</button>
+      </div>
+
+      <div class="panel" id="nfa-trans-panel" style="display:none">
+        <div class="panel-title">// NFA Transitions (including ε)</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px">
+          <div class="form-group" style="margin:0;flex:1;min-width:100px"><label>From</label><select id="ntr-from"></select></div>
+          <div class="form-group" style="margin:0;flex:1;min-width:100px"><label>Symbol</label><select id="ntr-sym"></select></div>
+          <div class="form-group" style="margin:0;flex:1;min-width:100px"><label>To</label><select id="ntr-to"></select></div>
+          <button class="btn btn-primary" style="height:40px;margin-top:auto" onclick="addNFATrans()">Add</button>
+        </div>
+        <div class="subset-table-wrap">
+          <table class="toc-table" id="nfa-table">
+            <thead><tr><th>From</th><th>Symbol</th><th>To</th><th></th></tr></thead>
+            <tbody id="nfa-tbody"></tbody>
+          </table>
+        </div>
+        <button class="btn btn-primary" style="margin-top:16px" onclick="convertToDFA()">⚡ Convert to DFA</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel" id="dfa-result-panel" style="display:none">
+        <div class="panel-title">// Resulting DFA States</div>
+        <div class="states-row" id="dfa-states-row"></div>
+        <div style="margin-top:12px;font-family:'JetBrains Mono',monospace;font-size:0.78rem;color:var(--muted)">
+          <span style="color:var(--success)">■</span> Accept state &nbsp; <span style="color:var(--accent)">▷</span> Start
+        </div>
+      </div>
+
+      <div class="panel" id="dfa-trans-panel" style="display:none">
+        <div class="panel-title">// DFA Transition Table</div>
+        <div class="subset-table-wrap">
+          <table class="toc-table" id="dfa-table">
+            <thead id="dfa-thead"></thead>
+            <tbody id="dfa-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel" id="test-dfa-panel" style="display:none">
+        <div class="panel-title">// Test String on Converted DFA</div>
+        <div class="form-group">
+          <label>Input String</label>
+          <input type="text" id="dfa-test-str" placeholder="e.g. aab"/>
+        </div>
+        <button class="btn btn-primary" onclick="testDFA()">Test String</button>
+        <div id="dfa-test-result" style="margin-top:12px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Conversion log -->
+  <div class="panel" id="conv-log-panel" style="display:none">
+    <div class="panel-title">// Subset Construction Log</div>
+    <div class="step-log" id="conv-log"></div>
+  </div>
+</div>
+
+<script>
+let nfa = { states:[], alpha:[], start:'', accept:[], trans:{} };
+let convertedDFA = { states:{}, start:'', accept:[], trans:{}, alpha:[] };
+
+function getList(id) {
+  return document.getElementById(id).value.split(',').map(s=>s.trim()).filter(Boolean);
+}
+
+function buildNFA() {
+  nfa.states = getList('nfa-states');
+  nfa.alpha   = getList('nfa-alpha');
+  nfa.start   = document.getElementById('nfa-start').value.trim();
+  nfa.accept  = getList('nfa-accept');
+  nfa.trans   = {};
+
+  document.getElementById('nfa-trans-panel').style.display = 'block';
+
+  const symList = [...nfa.alpha, 'ε'];
+  ['ntr-from','ntr-to'].forEach(id => {
+    document.getElementById(id).innerHTML = nfa.states.map(s=>`<option>${s}</option>`).join('');
+  });
+  document.getElementById('ntr-sym').innerHTML = symList.map(s=>`<option>${s}</option>`).join('');
+}
+
+function addNFATrans() {
+  const from = document.getElementById('ntr-from').value;
+  const sym  = document.getElementById('ntr-sym').value;
+  const to   = document.getElementById('ntr-to').value;
+  if (!nfa.trans[from]) nfa.trans[from] = {};
+  if (!nfa.trans[from][sym]) nfa.trans[from][sym] = [];
+  if (!nfa.trans[from][sym].includes(to)) nfa.trans[from][sym].push(to);
+  renderNFATable();
+}
+
+function renderNFATable() {
+  const tbody = document.getElementById('nfa-tbody');
+  let rows = '';
+  for (const [from, syms] of Object.entries(nfa.trans)) {
+    for (const [sym, tos] of Object.entries(syms)) {
+      rows += `<tr><td>${from}</td><td><span class="char-highlight">${sym}</span></td><td>{${tos.join(', ')}}</td>
+        <td><button class="btn btn-danger" style="padding:2px 8px;font-size:10px" onclick="delNFATrans('${from}','${sym}')">✕</button></td></tr>`;
+    }
+  }
+  tbody.innerHTML = rows || '<tr><td colspan="4" style="color:var(--muted);text-align:center">No transitions</td></tr>';
+}
+
+function delNFATrans(from, sym) {
+  delete nfa.trans[from][sym];
+  renderNFATable();
+}
+
+// ε-closure
+function epsClosure(states) {
+  const result = new Set(states);
+  const stack  = [...states];
+  while (stack.length) {
+    const s = stack.pop();
+    const eps = (nfa.trans[s] && nfa.trans[s]['ε']) || [];
+    eps.forEach(t => { if (!result.has(t)) { result.add(t); stack.push(t); } });
+  }
+  return [...result].sort();
+}
+
+// MOVE
+function move(states, sym) {
+  const result = new Set();
+  states.forEach(s => {
+    const tos = (nfa.trans[s] && nfa.trans[s][sym]) || [];
+    tos.forEach(t => result.add(t));
+  });
+  return [...result];
+}
+
+function stateKey(arr) { return '{' + arr.sort().join(',') + '}'; }
+
+function convertToDFA() {
+  document.getElementById('dfa-result-panel').style.display = 'block';
+  document.getElementById('dfa-trans-panel').style.display = 'block';
+  document.getElementById('test-dfa-panel').style.display = 'block';
+  document.getElementById('conv-log-panel').style.display = 'block';
+  const log = document.getElementById('conv-log');
+  log.innerHTML = '';
+
+  function addLog(msg, cls='') {
+    log.innerHTML += `<div class="log-entry ${cls}">&gt; ${msg}</div>`;
+    log.scrollTop = log.scrollHeight;
+  }
+
+  convertedDFA = { states:{}, start:'', accept:[], trans:{}, alpha:nfa.alpha };
+  const queue = [];
+  const visited = new Set();
+
+  const startSet = epsClosure([nfa.start]);
+  const startKey = stateKey(startSet);
+  convertedDFA.start = startKey;
+  queue.push(startSet);
+  visited.add(startKey);
+  convertedDFA.states[startKey] = startSet;
+  addLog(`Start: ε-closure({${nfa.start}}) = ${startKey}`, 'highlight');
+
+  while (queue.length) {
+    const curr = queue.shift();
+    const currKey = stateKey(curr);
+
+    nfa.alpha.forEach(sym => {
+      const moved = move(curr, sym);
+      const closed = epsClosure(moved);
+      const nextKey = stateKey(closed);
+
+      if (!convertedDFA.trans[currKey]) convertedDFA.trans[currKey] = {};
+      convertedDFA.trans[currKey][sym] = nextKey;
+
+      addLog(`δ(${currKey}, ${sym}) = MOVE→{${moved.join(',')}} → ε-closure→ ${nextKey}`);
+
+      if (closed.length > 0 && !visited.has(nextKey)) {
+        visited.add(nextKey);
+        queue.push(closed);
+        convertedDFA.states[nextKey] = closed;
+        const isAcc = closed.some(s => nfa.accept.includes(s));
+        if (isAcc) { convertedDFA.accept.push(nextKey); addLog(`  ↳ ${nextKey} contains accept state → DFA accept state`, 'success'); }
+      }
+    });
+  }
+
+  // Check start if accept
+  if (startSet.some(s => nfa.accept.includes(s)) && !convertedDFA.accept.includes(startKey)) {
+    convertedDFA.accept.push(startKey);
+  }
+
+  addLog(`Conversion complete. DFA has ${Object.keys(convertedDFA.states).length} state(s).`, 'success');
+  renderDFAResult();
+}
+
+function renderDFAResult() {
+  // States row
+  const row = document.getElementById('dfa-states-row');
+  row.innerHTML = Object.keys(convertedDFA.states).map(k => {
+    let cls = 'state-chip';
+    if (k === convertedDFA.start) cls += ' start';
+    if (convertedDFA.accept.includes(k)) cls += ' accept';
+    const mark = k === convertedDFA.start ? '→' : '';
+    return `<span class="${cls}" title="NFA states: ${convertedDFA.states[k].join(', ')}">${mark}${k}</span>`;
+  }).join('');
+
+  // Transition table
+  const thead = document.getElementById('dfa-thead');
+  const tbody = document.getElementById('dfa-tbody');
+  thead.innerHTML = `<tr><th>State</th>${convertedDFA.alpha.map(a=>`<th>${a}</th>`).join('')}</tr>`;
+  tbody.innerHTML = Object.keys(convertedDFA.states).map(k => {
+    const isAcc = convertedDFA.accept.includes(k);
+    const isSt  = k === convertedDFA.start;
+    const label = (isSt?'→':'') + k + (isAcc?' *':'');
+    const cells = convertedDFA.alpha.map(a => {
+      const to = (convertedDFA.trans[k] && convertedDFA.trans[k][a]) || '∅';
+      return `<td style="color:${to==='∅'?'var(--error)':'var(--text)'}">${to}</td>`;
+    }).join('');
+    return `<tr><td style="color:${isAcc?'var(--success)':'var(--text)'}">${label}</td>${cells}</tr>`;
+  }).join('');
+}
+
+function testDFA() {
+  const inp = document.getElementById('dfa-test-str').value.trim();
+  const div = document.getElementById('dfa-test-result');
+  let st = convertedDFA.start;
+  for (const ch of inp) {
+    const next = convertedDFA.trans[st] && convertedDFA.trans[st][ch];
+    if (!next || next === '{}') {
+      div.innerHTML = `<div class="result-box result-reject">Rejected — no transition from ${st} on "${ch}"</div>`; return;
+    }
+    st = next;
+  }
+  if (convertedDFA.accept.includes(st)) {
+    div.innerHTML = `<div class="result-box result-accept">Accepted ✓ — Final DFA state: ${st}</div>`;
+  } else {
+    div.innerHTML = `<div class="result-box result-reject">Rejected — Final state ${st} is not accepting</div>`;
+  }
+}
+
+function loadExample1() {
+  document.getElementById('nfa-states').value = 'q0, q1, q2';
+  document.getElementById('nfa-alpha').value  = 'a, b';
+  document.getElementById('nfa-start').value  = 'q0';
+  document.getElementById('nfa-accept').value = 'q2';
+  buildNFA();
+  nfa.trans = {
+    q0: { a: ['q0','q1'], b: ['q0'] },
+    q1: { b: ['q2'] },
+    q2: { a: ['q2'], b: ['q2'] }
+  };
+  renderNFATable();
+}
+
+function loadExample2() {
+  document.getElementById('nfa-states').value = 'q0, q1, q2';
+  document.getElementById('nfa-alpha').value  = 'a, b';
+  document.getElementById('nfa-start').value  = 'q0';
+  document.getElementById('nfa-accept').value = 'q1, q2';
+  buildNFA();
+  nfa.trans = {
+    q0: { a: ['q1'], b: ['q2'], 'ε': [] },
+    q1: { a: ['q1'] },
+    q2: { b: ['q2'] }
+  };
+  renderNFATable();
+}
+</script>
+</body>
+</html>

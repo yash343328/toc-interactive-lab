@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>P1 — DFA Simulator | TOC Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/shared.css"/>
+  <style>
+    .transition-table-wrap { overflow-x: auto; }
+    .add-row-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px; }
+    .add-row-form .form-group { margin-bottom: 0; flex: 1; min-width: 120px; }
+    .char-highlight { display: inline-block; padding: 2px 8px; border-radius: 4px; background: rgba(0,255,204,0.15); color: var(--accent); font-weight: 700; }
+    .step-display { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+    .state-arrow { color: var(--muted); font-size: 1.2rem; }
+    canvas { border-radius: 10px; background: rgba(0,0,0,0.3); max-width: 100%; }
+  </style>
+</head>
+<body>
+
+<nav class="top-nav">
+  <a href="../index.html" class="back-btn">← Back</a>
+  <span class="nav-title">DFA Simulator</span>
+  <span class="nav-badge">Practical 01</span>
+</nav>
+
+<div class="container" style="padding-bottom:60px">
+  <div class="page-header">
+    <div class="practical-num">// Practical — 01</div>
+    <h1>Deterministic Finite Automaton</h1>
+    <p>// Define states & transitions. Test any string. Watch the DFA step through each symbol.</p>
+  </div>
+
+  <div class="theory-box">
+    <h3>// Theory</h3>
+    <p>A DFA is a 5-tuple M = (Q, Σ, δ, q₀, F) where:</p>
+    <ul>
+      <li>Q = finite set of states</li>
+      <li>Σ = input alphabet</li>
+      <li>δ: Q × Σ → Q = transition function (exactly one transition per symbol)</li>
+      <li>q₀ ∈ Q = start state</li>
+      <li>F ⊆ Q = set of accept states</li>
+    </ul>
+    <p style="margin-top:8px">A string is <strong style="color:var(--success)">accepted</strong> if after reading all symbols the DFA is in an accept state.</p>
+  </div>
+
+  <!-- Preloaded example -->
+  <div class="panel">
+    <div class="panel-title">// Quick Load Example</div>
+    <p style="font-family:'JetBrains Mono',monospace;font-size:0.82rem;color:var(--muted);margin-bottom:12px">Load a pre-built DFA that accepts strings over {a,b} ending in 'b'</p>
+    <button class="btn btn-secondary" onclick="loadExample()">Load Example DFA</button>
+  </div>
+
+  <div class="two-col">
+    <!-- LEFT: Config -->
+    <div>
+      <div class="panel">
+        <div class="panel-title">// States & Alphabet</div>
+        <div class="form-group">
+          <label>States (comma-separated)</label>
+          <input type="text" id="states-input" placeholder="q0, q1, q2" value="q0, q1"/>
+        </div>
+        <div class="form-group">
+          <label>Alphabet (comma-separated)</label>
+          <input type="text" id="alphabet-input" placeholder="a, b" value="a, b"/>
+        </div>
+        <div class="form-group">
+          <label>Start State</label>
+          <input type="text" id="start-input" placeholder="q0" value="q0"/>
+        </div>
+        <div class="form-group">
+          <label>Accept States (comma-separated)</label>
+          <input type="text" id="accept-input" placeholder="q1" value="q1"/>
+        </div>
+        <button class="btn btn-primary" onclick="buildDFA()">Build DFA</button>
+      </div>
+
+      <div class="panel" id="transition-panel" style="display:none">
+        <div class="panel-title">// Transition Function δ(state, symbol) → next</div>
+        <div class="add-row-form">
+          <div class="form-group"><label>From State</label><select id="tr-from"></select></div>
+          <div class="form-group"><label>Symbol</label><select id="tr-sym"></select></div>
+          <div class="form-group"><label>To State</label><select id="tr-to"></select></div>
+          <button class="btn btn-primary" style="height:40px;margin-top:auto" onclick="addTransition()">Add</button>
+        </div>
+        <div class="transition-table-wrap">
+          <table class="toc-table" id="trans-table">
+            <thead><tr><th>From</th><th>Symbol</th><th>To</th><th></th></tr></thead>
+            <tbody id="trans-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Simulate -->
+    <div>
+      <div class="panel" id="simulate-panel" style="display:none">
+        <div class="panel-title">// Test Input String</div>
+        <div class="form-group">
+          <label>Input String</label>
+          <input type="text" id="test-input" placeholder="e.g. aab"/>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="startSimulation()">▶ Run</button>
+          <button class="btn btn-secondary" onclick="stepSimulation()">Step →</button>
+          <button class="btn btn-danger" onclick="resetSimulation()">Reset</button>
+        </div>
+
+        <div id="simulation-area" style="display:none;margin-top:20px">
+          <div class="panel-title" style="margin-top:10px">// Tape</div>
+          <div class="tape-container"><div class="tape" id="dfa-tape"></div></div>
+
+          <div style="margin-top:16px">
+            <div class="panel-title">// Current State Path</div>
+            <div class="step-display" id="step-display"></div>
+          </div>
+
+          <div id="dfa-result"></div>
+        </div>
+      </div>
+
+      <div class="panel" id="states-panel" style="display:none">
+        <div class="panel-title">// States Overview</div>
+        <div class="states-row" id="states-row"></div>
+        <div style="margin-top:14px;font-family:'JetBrains Mono',monospace;font-size:0.78rem;color:var(--muted)">
+          <span style="color:var(--accent)">■</span> Current &nbsp;
+          <span style="color:var(--success)">■</span> Accept &nbsp;
+          <span style="color:var(--accent)">▷</span> Start
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step log -->
+  <div class="panel" id="log-panel" style="display:none">
+    <div class="panel-title">// Execution Log</div>
+    <div class="step-log" id="dfa-log"></div>
+  </div>
+</div>
+
+<script>
+let dfa = { states:[], alphabet:[], start:'', accept:[], transitions:{} };
+let simState = { active:false, pos:0, current:'', input:[], log:[] };
+
+function getList(id) {
+  return document.getElementById(id).value.split(',').map(s=>s.trim()).filter(Boolean);
+}
+
+function buildDFA() {
+  dfa.states = getList('states-input');
+  dfa.alphabet = getList('alphabet-input');
+  dfa.start = document.getElementById('start-input').value.trim();
+  dfa.accept = getList('accept-input');
+  dfa.transitions = {};
+
+  if (!dfa.states.length || !dfa.alphabet.length || !dfa.start) {
+    alert('Please fill in states, alphabet, and start state.'); return;
+  }
+
+  document.getElementById('transition-panel').style.display = 'block';
+  document.getElementById('simulate-panel').style.display = 'block';
+  document.getElementById('states-panel').style.display = 'block';
+
+  // Populate selects
+  ['tr-from','tr-to'].forEach(id => {
+    const sel = document.getElementById(id);
+    sel.innerHTML = dfa.states.map(s=>`<option>${s}</option>`).join('');
+  });
+  const symSel = document.getElementById('tr-sym');
+  symSel.innerHTML = dfa.alphabet.map(s=>`<option>${s}</option>`).join('');
+
+  renderStates('');
+  log('DFA built. States: ' + dfa.states.join(', '));
+}
+
+function addTransition() {
+  const from = document.getElementById('tr-from').value;
+  const sym  = document.getElementById('tr-sym').value;
+  const to   = document.getElementById('tr-to').value;
+  if (!dfa.transitions[from]) dfa.transitions[from] = {};
+  dfa.transitions[from][sym] = to;
+  renderTransTable();
+}
+
+function renderTransTable() {
+  const tbody = document.getElementById('trans-tbody');
+  let rows = '';
+  for (const [from, syms] of Object.entries(dfa.transitions)) {
+    for (const [sym, to] of Object.entries(syms)) {
+      rows += `<tr><td>${from}</td><td><span class="char-highlight">${sym}</span></td><td>${to}</td>
+        <td><button class="btn btn-danger" style="padding:3px 10px;font-size:10px" onclick="delTrans('${from}','${sym}')">✕</button></td></tr>`;
+    }
+  }
+  tbody.innerHTML = rows || '<tr><td colspan="4" style="color:var(--muted);text-align:center">No transitions yet</td></tr>';
+}
+
+function delTrans(from, sym) {
+  delete dfa.transitions[from][sym];
+  renderTransTable();
+}
+
+function renderStates(current) {
+  const row = document.getElementById('states-row');
+  row.innerHTML = dfa.states.map(s => {
+    let cls = 'state-chip';
+    if (s === dfa.start) cls += ' start';
+    if (dfa.accept.includes(s)) cls += ' accept';
+    if (s === current) cls += ' current';
+    const mark = s === dfa.start ? '→' : '';
+    const amark = dfa.accept.includes(s) ? ' (accept)' : '';
+    return `<span class="${cls}">${mark}${s}${amark}</span>`;
+  }).join('');
+}
+
+function startSimulation() {
+  const inp = document.getElementById('test-input').value.trim();
+  simState = { active:true, pos:0, current:dfa.start, input:inp.split(''), log:[] };
+  document.getElementById('simulation-area').style.display = 'block';
+  document.getElementById('log-panel').style.display = 'block';
+  renderTape(-1);
+  renderStates(dfa.start);
+  clearResult();
+  clearLog();
+  addLog(`Start: state = ${dfa.start}, input = "${inp}"`, 'highlight');
+  // Auto-run all steps
+  let st = dfa.start;
+  for (let i = 0; i < simState.input.length; i++) {
+    const sym = simState.input[i];
+    const next = (dfa.transitions[st] && dfa.transitions[st][sym]) || null;
+    if (!next) {
+      addLog(`δ(${st}, ${sym}) = DEAD (no transition)`, 'error');
+      showResult(false, `Rejected — no transition from "${st}" on "${sym}"`);
+      renderTape(i);
+      renderStates(st);
+      buildStepPath(simState.input, i);
+      return;
+    }
+    addLog(`δ(${st}, ${sym}) → ${next}`);
+    st = next;
+  }
+  simState.current = st;
+  renderTape(simState.input.length);
+  renderStates(st);
+  buildStepPath(simState.input, simState.input.length);
+  if (dfa.accept.includes(st)) {
+    addLog(`Final state "${st}" is an ACCEPT state ✓`, 'success');
+    showResult(true, `Accepted ✓ — Final state: "${st}"`);
+  } else {
+    addLog(`Final state "${st}" is NOT an accept state`, 'error');
+    showResult(false, `Rejected — Final state "${st}" is not an accept state`);
+  }
+}
+
+function stepSimulation() {
+  if (!simState.active) { startSimulation(); return; }
+  if (simState.pos >= simState.input.length) { showFinalResult(); return; }
+  const sym = simState.input[simState.pos];
+  const next = (dfa.transitions[simState.current] && dfa.transitions[simState.current][sym]) || null;
+  if (!next) {
+    addLog(`δ(${simState.current}, ${sym}) = DEAD`, 'error');
+    showResult(false, `Rejected — no transition from "${simState.current}" on "${sym}"`);
+    renderTape(simState.pos);
+    renderStates(simState.current);
+    simState.active = false; return;
+  }
+  addLog(`Step ${simState.pos+1}: δ(${simState.current}, ${sym}) → ${next}`);
+  simState.current = next;
+  simState.pos++;
+  renderTape(simState.pos - 1);
+  renderStates(next);
+  buildStepPath(simState.input, simState.pos);
+  if (simState.pos >= simState.input.length) showFinalResult();
+}
+
+function showFinalResult() {
+  if (dfa.accept.includes(simState.current)) {
+    addLog(`Accepted ✓`, 'success');
+    showResult(true, `Accepted ✓ — Final state: "${simState.current}"`);
+  } else {
+    addLog(`Rejected ✗`, 'error');
+    showResult(false, `Rejected — Final state "${simState.current}" is not an accept state`);
+  }
+  simState.active = false;
+}
+
+function renderTape(activeIdx) {
+  const tape = document.getElementById('dfa-tape');
+  tape.innerHTML = simState.input.map((ch, i) => {
+    let cls = 'tape-cell';
+    if (i === activeIdx) cls += ' active';
+    else if (i < activeIdx) cls += ' visited';
+    return `<div class="${cls}">${ch}</div>`;
+  }).join('') || '<div style="color:var(--muted);font-family:\'JetBrains Mono\',monospace;font-size:0.82rem">empty string</div>';
+}
+
+function buildStepPath(input, upTo) {
+  const disp = document.getElementById('step-display');
+  let html = `<span class="state-chip start">→${dfa.start}</span>`;
+  let st = dfa.start;
+  for (let i = 0; i < upTo && i < input.length; i++) {
+    const sym = input[i];
+    const next = dfa.transitions[st] && dfa.transitions[st][sym];
+    html += `<span class="state-arrow">—<span class="char-highlight" style="font-size:0.8rem">${sym}</span>→</span>`;
+    if (!next) { html += `<span class="state-chip dead">DEAD</span>`; break; }
+    let cls = 'state-chip';
+    if (dfa.accept.includes(next)) cls += ' accept';
+    if (i === upTo-1) cls += ' current';
+    html += `<span class="${cls}">${next}</span>`;
+    st = next;
+  }
+  disp.innerHTML = html;
+}
+
+function resetSimulation() {
+  simState = { active:false, pos:0, current:'', input:[], log:[] };
+  document.getElementById('simulation-area').style.display = 'none';
+  document.getElementById('log-panel').style.display = 'none';
+  document.getElementById('test-input').value = '';
+  renderStates('');
+}
+
+function showResult(accepted, msg) {
+  const div = document.getElementById('dfa-result');
+  div.innerHTML = `<div class="result-box ${accepted?'result-accept':'result-reject'}">${msg}</div>`;
+}
+
+function clearResult() { document.getElementById('dfa-result').innerHTML = ''; }
+
+function addLog(msg, cls='') {
+  const log = document.getElementById('dfa-log');
+  log.innerHTML += `<div class="log-entry ${cls}">&gt; ${msg}</div>`;
+  log.scrollTop = log.scrollHeight;
+}
+
+function clearLog() { document.getElementById('dfa-log').innerHTML = ''; }
+
+function loadExample() {
+  document.getElementById('states-input').value = 'q0, q1';
+  document.getElementById('alphabet-input').value = 'a, b';
+  document.getElementById('start-input').value = 'q0';
+  document.getElementById('accept-input').value = 'q1';
+  buildDFA();
+  // Add transitions: accepts strings ending in 'b'
+  dfa.transitions = { q0:{ a:'q0', b:'q1' }, q1:{ a:'q0', b:'q1' } };
+  renderTransTable();
+  addLog('Loaded: DFA accepts strings over {a,b} ending in "b"', 'highlight');
+}
+</script>
+</body>
+</html>

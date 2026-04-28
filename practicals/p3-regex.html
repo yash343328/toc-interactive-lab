@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>P3 — Regex Tester | TOC Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/shared.css"/>
+  <style>
+    .match-highlight { background: rgba(0,255,204,0.2); color: var(--accent); border-radius: 3px; padding: 0 2px; font-weight:700; }
+    .input-display {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.1rem;
+      padding: 16px;
+      background: rgba(0,0,0,0.3);
+      border-radius: 8px;
+      min-height: 50px;
+      word-break: break-all;
+      line-height: 1.8;
+      border: 1px solid var(--border);
+    }
+    .match-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      background: rgba(0,255,204,0.06);
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      margin-bottom: 6px;
+      border-left: 3px solid var(--accent);
+    }
+    .gen-string {
+      display: inline-block;
+      padding: 5px 14px;
+      margin: 4px;
+      background: rgba(124,92,255,0.1);
+      border: 1px solid rgba(124,92,255,0.25);
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: var(--accent2);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .gen-string:hover { background: rgba(124,92,255,0.2); }
+    .flags-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    .flag-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 12px; border-radius: 20px; cursor: pointer;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+      border: 1px solid var(--border); background: var(--surface);
+      user-select: none; transition: all 0.2s; color: var(--muted);
+    }
+    .flag-chip.active { border-color: var(--accent); color: var(--accent); background: rgba(0,255,204,0.08); }
+    .preset-btn { padding:6px 14px; font-size:11px; }
+    .regex-input-wrapper { position: relative; }
+    .regex-input-wrapper .regex-slash {
+      position: absolute; top: 50%; transform: translateY(-50%);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.1rem; color: var(--muted); pointer-events:none;
+    }
+    .regex-input-wrapper .regex-slash.left { left: 12px; }
+    .regex-input-wrapper .regex-slash.right { right: 12px; }
+    .regex-input-wrapper input { padding-left: 28px; padding-right: 28px; font-size:1rem; }
+  </style>
+</head>
+<body>
+
+<nav class="top-nav">
+  <a href="../index.html" class="back-btn">← Back</a>
+  <span class="nav-title">Regex ↔ Language Tester</span>
+  <span class="nav-badge">Practical 03</span>
+</nav>
+
+<div class="container" style="padding-bottom:60px">
+  <div class="page-header">
+    <div class="practical-num">// Practical — 03</div>
+    <h1>Regular Expressions &amp; Language</h1>
+    <p>// Write a regex, test strings, see highlighted matches, and understand what language the pattern defines.</p>
+  </div>
+
+  <div class="theory-box">
+    <h3>// Theory</h3>
+    <p>A Regular Expression defines a Regular Language. Every regular language can be recognized by a DFA/NFA. Key operators:</p>
+    <ul>
+      <li><span class="char-highlight" style="color:var(--accent)">a*</span> — zero or more 'a'</li>
+      <li><span class="char-highlight" style="color:var(--accent)">a+</span> — one or more 'a'</li>
+      <li><span class="char-highlight" style="color:var(--accent)">a?</span> — zero or one 'a'</li>
+      <li><span class="char-highlight" style="color:var(--accent)">[ab]</span> — character class (a or b)</li>
+      <li><span class="char-highlight" style="color:var(--accent)">(ab)+</span> — grouping with repetition</li>
+      <li><span class="char-highlight" style="color:var(--accent)">a|b</span> — alternation (a or b)</li>
+    </ul>
+  </div>
+
+  <!-- Presets -->
+  <div class="panel">
+    <div class="panel-title">// Preset Patterns (click to load)</div>
+    <div class="btn-row" id="preset-row"></div>
+  </div>
+
+  <div class="two-col">
+    <div>
+      <div class="panel">
+        <div class="panel-title">// Pattern</div>
+        <div class="form-group">
+          <label>Regular Expression</label>
+          <div class="regex-input-wrapper">
+            <span class="regex-slash left">/</span>
+            <input type="text" id="regex-input" placeholder="e.g. (a|b)*abb" value="(a|b)*abb"/>
+            <span class="regex-slash right">/</span>
+          </div>
+        </div>
+
+        <div class="flags-row">
+          <div class="flag-chip active" id="flag-g" onclick="toggleFlag('g')">
+            <span>g</span><span style="color:var(--muted);font-size:10px">global</span>
+          </div>
+          <div class="flag-chip active" id="flag-i" onclick="toggleFlag('i')">
+            <span>i</span><span style="color:var(--muted);font-size:10px">ignore case</span>
+          </div>
+          <div class="flag-chip" id="flag-m" onclick="toggleFlag('m')">
+            <span>m</span><span style="color:var(--muted);font-size:10px">multiline</span>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top:16px">
+          <label>Test String</label>
+          <textarea id="test-string" rows="3" placeholder="Enter test string here...">aababb</textarea>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="runTest()">▶ Test</button>
+          <button class="btn btn-secondary" onclick="clearAll()">Clear</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">// Batch Test (multiple strings)</div>
+        <textarea id="batch-input" rows="4" placeholder="One string per line:&#10;aabb&#10;abb&#10;ab&#10;bbb"></textarea>
+        <button class="btn btn-primary" style="margin-top:10px" onclick="runBatch()">▶ Test All</button>
+        <div id="batch-result" style="margin-top:12px"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <div class="panel-title">// Match Visualization</div>
+        <div class="input-display" id="match-display">Your matches will appear here...</div>
+        <div id="match-summary" style="margin-top:12px"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">// Match Details</div>
+        <div id="match-list"><p style="color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:0.82rem">Run a test to see match details.</p></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">// Language Description</div>
+        <div id="lang-desc" style="font-family:'JetBrains Mono',monospace;font-size:0.85rem;color:var(--muted);line-height:1.7">
+          Enter a pattern to see the language it defines...
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- String generator -->
+  <div class="panel">
+    <div class="panel-title">// Generate Accepted Strings</div>
+    <p style="font-family:'JetBrains Mono',monospace;font-size:0.82rem;color:var(--muted);margin-bottom:12px">Click a generated string to use it as test input</p>
+    <div id="gen-strings"><p style="color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:0.82rem">Run a test first...</p></div>
+  </div>
+</div>
+
+<script>
+const flags = { g: true, i: true, m: false };
+
+const presets = [
+  { label: 'Ends with "abb"', pattern: '(a|b)*abb' },
+  { label: 'Binary numbers', pattern: '0|1[01]*' },
+  { label: 'Email (basic)', pattern: '[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}' },
+  { label: 'Only a\'s & b\'s', pattern: '^[ab]+$' },
+  { label: 'Even #of a\'s', pattern: '(b*ab*ab*)*' },
+  { label: 'Starts with "ab"', pattern: '^(ab).*' },
+];
+
+// Render presets
+document.getElementById('preset-row').innerHTML = presets.map((p,i)=>
+  `<button class="btn btn-secondary preset-btn" onclick="loadPreset(${i})">${p.label}</button>`
+).join('');
+
+function loadPreset(i) {
+  document.getElementById('regex-input').value = presets[i].pattern;
+  runTest();
+}
+
+function toggleFlag(f) {
+  flags[f] = !flags[f];
+  document.getElementById('flag-'+f).classList.toggle('active', flags[f]);
+}
+
+function getFlags() { return Object.entries(flags).filter(([,v])=>v).map(([k])=>k).join(''); }
+
+function runTest() {
+  const pattern = document.getElementById('regex-input').value.trim();
+  const input   = document.getElementById('test-string').value;
+  const matchDisplay = document.getElementById('match-display');
+  const matchList    = document.getElementById('match-list');
+  const summary      = document.getElementById('match-summary');
+
+  if (!pattern) { matchDisplay.textContent = 'Please enter a regex pattern.'; return; }
+
+  let regex;
+  try {
+    regex = new RegExp(pattern, getFlags());
+  } catch(e) {
+    matchDisplay.innerHTML = `<span style="color:var(--error)">Invalid regex: ${e.message}</span>`;
+    return;
+  }
+
+  // Highlight matches
+  let highlighted = input;
+  const matches = [];
+  let m;
+  const testFlags = flags.g ? getFlags() : getFlags() + (flags.g?'':'g');
+  const gRegex = new RegExp(pattern, 'g' + (flags.i?'i':'') + (flags.m?'m':''));
+
+  while ((m = gRegex.exec(input)) !== null) {
+    matches.push({ match: m[0], index: m.index, end: m.index + m[0].length, groups: m.slice(1) });
+    if (m[0].length === 0) break;
+  }
+
+  // Build highlighted HTML
+  if (matches.length === 0) {
+    matchDisplay.innerHTML = escapeHTML(input) + `<span style="color:var(--muted)"> (no matches)</span>`;
+  } else {
+    let html = '';
+    let last = 0;
+    matches.forEach(({match, index, end}) => {
+      html += escapeHTML(input.slice(last, index));
+      html += `<span class="match-highlight">${escapeHTML(match)}</span>`;
+      last = end;
+    });
+    html += escapeHTML(input.slice(last));
+    matchDisplay.innerHTML = html;
+  }
+
+  // Summary
+  if (matches.length > 0) {
+    summary.innerHTML = `<div class="result-box result-accept">${matches.length} match(es) found</div>`;
+  } else {
+    summary.innerHTML = `<div class="result-box result-reject">No matches found</div>`;
+  }
+
+  // Match list
+  matchList.innerHTML = matches.length > 0 ? matches.map((m,i) =>
+    `<div class="match-item">
+      <span style="color:var(--muted)">#${i+1}</span>
+      <span style="color:var(--accent)">"${escapeHTML(m.match)}"</span>
+      <span style="color:var(--muted)">at index ${m.index}–${m.end}</span>
+      ${m.groups.filter(Boolean).length ? `<span style="color:var(--accent2)">groups: ${m.groups.filter(Boolean).join(', ')}</span>`:''}
+    </div>`
+  ).join('') : `<p style="color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:0.82rem">No matches.</p>`;
+
+  // Language description
+  describeLang(pattern);
+
+  // Generate strings
+  generateStrings(pattern);
+}
+
+function describeLang(p) {
+  const div = document.getElementById('lang-desc');
+  let desc = `Pattern: /${p}/\n\n`;
+
+  if (p.startsWith('^') && p.endsWith('$')) desc += '📌 Matches entire string\n';
+  if (p.includes('*'))  desc += '🔄 * means zero or more repetitions\n';
+  if (p.includes('+'))  desc += '🔁 + means one or more repetitions\n';
+  if (p.includes('?'))  desc += '❓ ? means optional (0 or 1)\n';
+  if (p.includes('|'))  desc += '🔀 | means alternation (OR)\n';
+  if (p.includes('['))  desc += '📋 [...] defines a character class\n';
+  if (p.includes('('))  desc += '🔗 (...) is a capturing group\n';
+  if (p.includes('\\d')) desc += '🔢 \\d matches any digit\n';
+  if (p.includes('\\w')) desc += '🔤 \\w matches word characters\n';
+  if (p.includes('\\s')) desc += '⬜ \\s matches whitespace\n';
+
+  desc += '\n✅ This pattern defines a Regular Language (recognized by a finite automaton)';
+  div.textContent = desc;
+}
+
+function generateStrings(pattern) {
+  // Generate some example strings by brute force over small alphabet
+  const container = document.getElementById('gen-strings');
+  const alphabet = 'ab';
+  const accepted = [];
+  let regex;
+  try { regex = new RegExp('^(' + pattern + ')$', 'i'); } catch(e) { container.textContent = 'Cannot generate: invalid pattern'; return; }
+
+  for (let len = 0; len <= 6; len++) {
+    const count = Math.pow(alphabet.length, len);
+    for (let i = 0; i < count && accepted.length < 12; i++) {
+      let str = '';
+      let n = i;
+      for (let j = 0; j < len; j++) {
+        str = alphabet[n % alphabet.length] + str;
+        n = Math.floor(n / alphabet.length);
+      }
+      if (regex.test(str)) accepted.push(str === '' ? 'ε' : str);
+    }
+    if (accepted.length >= 12) break;
+  }
+
+  if (accepted.length === 0) {
+    container.innerHTML = `<span style="color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:0.82rem">No short accepted strings found for alphabet {a,b}</span>`;
+  } else {
+    container.innerHTML = accepted.map(s =>
+      `<span class="gen-string" onclick="useString('${s === 'ε' ? '' : s}')">${s}</span>`
+    ).join('');
+  }
+}
+
+function useString(s) {
+  document.getElementById('test-string').value = s;
+  runTest();
+}
+
+function runBatch() {
+  const pattern = document.getElementById('regex-input').value.trim();
+  const lines   = document.getElementById('batch-input').value.split('\n').filter(l => l.trim() !== '');
+  const div     = document.getElementById('batch-result');
+
+  if (!pattern) { div.innerHTML = '<span style="color:var(--error)">Enter a pattern first.</span>'; return; }
+
+  let regex;
+  try { regex = new RegExp('^(' + pattern + ')$', flags.i ? 'i' : ''); }
+  catch(e) { div.innerHTML = `<span style="color:var(--error)">Invalid regex: ${e.message}</span>`; return; }
+
+  let html = '';
+  let acc = 0, rej = 0;
+  lines.forEach(line => {
+    const ok = regex.test(line.trim());
+    if (ok) acc++; else rej++;
+    html += `<div style="display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:6px;margin-bottom:4px;background:${ok?'rgba(0,230,118,0.06)':'rgba(255,82,82,0.06)'};font-family:'JetBrains Mono',monospace;font-size:0.82rem">
+      <span style="color:${ok?'var(--success)':'var(--error)'}">${ok?'✓':'✗'}</span>
+      <span style="color:var(--text)">"${escapeHTML(line)}"</span>
+      <span style="color:var(--muted);margin-left:auto">${ok?'ACCEPTED':'REJECTED'}</span>
+    </div>`;
+  });
+  html += `<div style="margin-top:10px;font-family:'JetBrains Mono',monospace;font-size:0.82rem;color:var(--muted)">
+    <span style="color:var(--success)">${acc} accepted</span> &nbsp; <span style="color:var(--error)">${rej} rejected</span>
+  </div>`;
+  div.innerHTML = html;
+}
+
+function clearAll() {
+  document.getElementById('regex-input').value = '';
+  document.getElementById('test-string').value = '';
+  document.getElementById('match-display').textContent = 'Your matches will appear here...';
+  document.getElementById('match-summary').innerHTML = '';
+  document.getElementById('match-list').innerHTML = '';
+  document.getElementById('lang-desc').textContent = 'Enter a pattern to see the language it defines...';
+  document.getElementById('gen-strings').innerHTML = '<p style="color:var(--muted);font-family:\'JetBrains Mono\',monospace;font-size:0.82rem">Run a test first...</p>';
+}
+
+function escapeHTML(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Add char-highlight style inline for theory box
+document.querySelectorAll('.theory-box .char-highlight').forEach(el => {
+  el.style.background = 'rgba(0,255,204,0.15)';
+  el.style.padding = '2px 8px';
+  el.style.borderRadius = '4px';
+});
+</script>
+</body>
+</html>

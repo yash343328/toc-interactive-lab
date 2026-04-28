@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>P4 — PDA Simulator | TOC Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/shared.css"/>
+  <style>
+    .pda-layout { display: grid; grid-template-columns: 1fr 180px; gap: 20px; }
+    @media(max-width:680px) { .pda-layout { grid-template-columns: 1fr; } }
+    .stack-panel { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .stack-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+    .pda-tape-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
+    .trans-rule {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
+      padding: 6px 10px; background: rgba(0,0,0,0.2);
+      border-radius: 6px; color: var(--text);
+      border: 1px solid var(--border); margin-bottom: 4px;
+    }
+    .trans-rule span { color: var(--accent2); }
+    .head-indicator { text-align: center; font-size: 0.8rem; color: var(--accent); font-family: 'JetBrains Mono', monospace; margin-top: 4px; }
+  </style>
+</head>
+<body>
+
+<nav class="top-nav">
+  <a href="../index.html" class="back-btn">← Back</a>
+  <span class="nav-title">PDA Simulator</span>
+  <span class="nav-badge">Practical 04</span>
+</nav>
+
+<div class="container" style="padding-bottom:60px">
+  <div class="page-header">
+    <div class="practical-num">// Practical — 04</div>
+    <h1>Pushdown Automaton</h1>
+    <p>// Simulate a PDA — a finite automaton with a stack. Recognize context-free languages like aⁿbⁿ.</p>
+  </div>
+
+  <div class="theory-box">
+    <h3>// Theory</h3>
+    <p>A PDA is a 7-tuple M = (Q, Σ, Γ, δ, q₀, Z₀, F):</p>
+    <ul>
+      <li>Γ = stack alphabet, Z₀ = initial stack symbol</li>
+      <li>Transition: δ(state, input_sym, stack_top) → (new_state, push_string)</li>
+      <li>ε means "don't consume input" or "don't pop/push"</li>
+      <li>PDAs recognize Context-Free Languages (CFL)</li>
+    </ul>
+    <p style="margin-top:8px">Push <code style="color:var(--accent)">ε</code> = pop only. Push <code style="color:var(--accent)">AZ</code> = replace Z with A (A on top).</p>
+  </div>
+
+  <!-- Presets -->
+  <div class="panel">
+    <div class="panel-title">// Load Pre-built PDA</div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="loadAnBn()">aⁿbⁿ (n≥1)</button>
+      <button class="btn btn-secondary" onclick="loadPalindrome()">Even Palindromes over {a,b}</button>
+      <button class="btn btn-secondary" onclick="loadWWR()">wwᴿ (reverse)</button>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div>
+      <div class="panel">
+        <div class="panel-title">// PDA Configuration</div>
+        <div class="form-group">
+          <label>States</label>
+          <input type="text" id="pda-states" placeholder="q0, q1, q2" value="q0, q1, q2"/>
+        </div>
+        <div class="form-group">
+          <label>Input Alphabet (Σ)</label>
+          <input type="text" id="pda-alpha" placeholder="a, b" value="a, b"/>
+        </div>
+        <div class="form-group">
+          <label>Stack Alphabet (Γ)</label>
+          <input type="text" id="pda-stack-alpha" placeholder="A, Z" value="A, Z"/>
+        </div>
+        <div class="form-group">
+          <label>Start State</label>
+          <input type="text" id="pda-start" placeholder="q0" value="q0"/>
+        </div>
+        <div class="form-group">
+          <label>Accept States</label>
+          <input type="text" id="pda-accept" placeholder="q2" value="q2"/>
+        </div>
+        <div class="form-group">
+          <label>Initial Stack Symbol</label>
+          <input type="text" id="pda-z0" placeholder="Z" value="Z"/>
+        </div>
+        <button class="btn btn-primary" onclick="buildPDA()">Build PDA</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel" id="pda-trans-panel" style="display:none">
+        <div class="panel-title">// Add Transition</div>
+        <div class="form-group"><label>From State</label><select id="pt-from"></select></div>
+        <div class="form-group"><label>Input (or ε)</label><select id="pt-sym"></select></div>
+        <div class="form-group"><label>Stack Top (pop)</label><select id="pt-pop"></select></div>
+        <div class="form-group"><label>Push String (or ε)</label><input type="text" id="pt-push" placeholder="AZ or ε"/></div>
+        <div class="form-group"><label>To State</label><select id="pt-to"></select></div>
+        <button class="btn btn-primary" onclick="addPDATrans()">Add Rule</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transition rules list -->
+  <div class="panel" id="rules-panel" style="display:none">
+    <div class="panel-title">// Transition Rules</div>
+    <div id="rules-list"></div>
+  </div>
+
+  <!-- Simulator -->
+  <div class="panel" id="pda-sim-panel" style="display:none">
+    <div class="panel-title">// Simulation</div>
+    <div class="form-group">
+      <label>Input String</label>
+      <input type="text" id="pda-input" placeholder="e.g. aaabbb"/>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="runPDA()">▶ Run Full</button>
+      <button class="btn btn-secondary" onclick="initPDA()">Init</button>
+      <button class="btn btn-secondary" onclick="stepPDA()">Step →</button>
+      <button class="btn btn-danger" onclick="resetPDA()">Reset</button>
+    </div>
+
+    <div id="pda-viz" style="display:none;margin-top:24px">
+      <div class="pda-tape-label">Input Tape</div>
+      <div class="tape-container"><div class="tape" id="pda-tape"></div></div>
+      <div class="head-indicator" id="pda-head-info"></div>
+
+      <div class="pda-layout" style="margin-top:20px">
+        <div>
+          <div class="panel-title">// Current Config</div>
+          <div id="pda-config" style="font-family:'JetBrains Mono',monospace;font-size:0.9rem;color:var(--text)"></div>
+          <div id="pda-result" style="margin-top:12px"></div>
+        </div>
+        <div class="stack-panel">
+          <div class="stack-label">Stack (top→)</div>
+          <div class="stack-visual" id="pda-stack"></div>
+          <div class="stack-label" id="stack-size-label"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Execution log -->
+  <div class="panel" id="pda-log-panel" style="display:none">
+    <div class="panel-title">// Execution Log</div>
+    <div class="step-log" id="pda-log"></div>
+  </div>
+</div>
+
+<script>
+let pda = { states:[], alpha:[], stackAlpha:[], start:'', accept:[], z0:'', trans:[] };
+let sim = { active:false, state:'', pos:0, stack:[], input:[] };
+
+function getList(id) {
+  return document.getElementById(id).value.split(',').map(s=>s.trim()).filter(Boolean);
+}
+
+function buildPDA() {
+  pda.states     = getList('pda-states');
+  pda.alpha      = getList('pda-alpha');
+  pda.stackAlpha = getList('pda-stack-alpha');
+  pda.start      = document.getElementById('pda-start').value.trim();
+  pda.accept     = getList('pda-accept');
+  pda.z0         = document.getElementById('pda-z0').value.trim();
+  pda.trans      = [];
+
+  const syms = ['ε', ...pda.alpha];
+  const stkSyms = ['ε', ...pda.stackAlpha];
+
+  ['pt-from','pt-to'].forEach(id => {
+    document.getElementById(id).innerHTML = pda.states.map(s=>`<option>${s}</option>`).join('');
+  });
+  document.getElementById('pt-sym').innerHTML = syms.map(s=>`<option>${s}</option>`).join('');
+  document.getElementById('pt-pop').innerHTML = stkSyms.map(s=>`<option>${s}</option>`).join('');
+
+  document.getElementById('pda-trans-panel').style.display = 'block';
+  document.getElementById('rules-panel').style.display = 'block';
+  document.getElementById('pda-sim-panel').style.display = 'block';
+  renderRules();
+}
+
+function addPDATrans() {
+  const rule = {
+    from: document.getElementById('pt-from').value,
+    sym:  document.getElementById('pt-sym').value,
+    pop:  document.getElementById('pt-pop').value,
+    push: document.getElementById('pt-push').value.trim() || 'ε',
+    to:   document.getElementById('pt-to').value,
+  };
+  pda.trans.push(rule);
+  renderRules();
+}
+
+function renderRules() {
+  const div = document.getElementById('rules-list');
+  if (!pda.trans.length) { div.innerHTML = '<p style="color:var(--muted);font-family:\'JetBrains Mono\',monospace;font-size:0.82rem">No rules yet.</p>'; return; }
+  div.innerHTML = pda.trans.map((r,i) =>
+    `<div class="trans-rule">
+      δ(<span>${r.from}</span>, <span>${r.sym}</span>, <span>${r.pop}</span>) → (<span>${r.to}</span>, push: <span>${r.push}</span>)
+      <button class="btn btn-danger" style="float:right;padding:2px 8px;font-size:10px;margin-top:-2px" onclick="delRule(${i})">✕</button>
+    </div>`
+  ).join('');
+}
+
+function delRule(i) { pda.trans.splice(i,1); renderRules(); }
+
+function initPDA() {
+  const inp = document.getElementById('pda-input').value.trim();
+  sim = { active:true, state:pda.start, pos:0, stack:[pda.z0], input:inp.split('') };
+  document.getElementById('pda-viz').style.display = 'block';
+  document.getElementById('pda-log-panel').style.display = 'block';
+  document.getElementById('pda-log').innerHTML = '';
+  document.getElementById('pda-result').innerHTML = '';
+  renderPDATape();
+  renderStack();
+  renderConfig();
+  addLog(`Init: state=${pda.start}, stack=[${pda.z0}], input="${inp}"`, 'highlight');
+}
+
+function runPDA() {
+  initPDA();
+  let steps = 0;
+  while (sim.active && steps < 200) {
+    const done = doStep();
+    if (done) break;
+    steps++;
+  }
+  showFinalPDA();
+}
+
+function stepPDA() {
+  if (!sim.active) { initPDA(); return; }
+  const done = doStep();
+  renderPDATape();
+  renderStack();
+  renderConfig();
+  if (done || sim.pos >= sim.input.length) showFinalPDA();
+}
+
+function doStep() {
+  // Try to find a matching rule
+  const topStack = sim.stack[sim.stack.length - 1] || 'ε';
+  const currSym  = sim.pos < sim.input.length ? sim.input[sim.pos] : 'ε';
+
+  // First try exact match, then ε-input match
+  let rule = pda.trans.find(r =>
+    r.from === sim.state && r.sym === currSym && (r.pop === topStack || r.pop === 'ε')
+  );
+  if (!rule) {
+    rule = pda.trans.find(r =>
+      r.from === sim.state && r.sym === 'ε' && (r.pop === topStack || r.pop === 'ε')
+    );
+  }
+
+  if (!rule) {
+    addLog(`No rule for (${sim.state}, ${currSym}, ${topStack})`, 'error');
+    sim.active = false;
+    return true;
+  }
+
+  const consumed = rule.sym !== 'ε';
+  // Pop
+  if (rule.pop !== 'ε') sim.stack.pop();
+  // Push
+  if (rule.push !== 'ε') {
+    const pushChars = rule.push.split('').reverse();
+    pushChars.forEach(c => sim.stack.push(c));
+  }
+  const prevState = sim.state;
+  sim.state = rule.to;
+  if (consumed) sim.pos++;
+
+  addLog(`δ(${prevState}, ${rule.sym}, ${rule.pop}) → (${rule.to}, push:${rule.push})  stack: [${sim.stack.join('')}]`);
+  renderPDATape();
+  renderStack();
+  renderConfig();
+
+  // Check if done (input consumed and in accept state)
+  if (sim.pos >= sim.input.length) return true;
+  return false;
+}
+
+function showFinalPDA() {
+  const accepted = pda.accept.includes(sim.state) && sim.pos >= sim.input.length;
+  const div = document.getElementById('pda-result');
+  if (accepted) {
+    div.innerHTML = `<div class="result-box result-accept">✓ Accepted — Final state "${sim.state}" is accepting</div>`;
+    addLog('String ACCEPTED ✓', 'success');
+  } else {
+    div.innerHTML = `<div class="result-box result-reject">✗ Rejected — state="${sim.state}", remaining="${sim.input.slice(sim.pos).join('')}"</div>`;
+    addLog('String REJECTED ✗', 'error');
+  }
+  sim.active = false;
+}
+
+function renderPDATape() {
+  const tape = document.getElementById('pda-tape');
+  tape.innerHTML = sim.input.map((ch, i) => {
+    let cls = 'tape-cell';
+    if (i === sim.pos) cls += ' active';
+    else if (i < sim.pos) cls += ' visited';
+    return `<div class="${cls}">${ch}</div>`;
+  }).join('') || '<div style="color:var(--muted);font-family:\'JetBrains Mono\',monospace;font-size:0.82rem">empty</div>';
+
+  document.getElementById('pda-head-info').textContent =
+    sim.pos < sim.input.length ? `Head at position ${sim.pos}: reading "${sim.input[sim.pos]}"` : 'End of input';
+}
+
+function renderStack() {
+  const stackEl = document.getElementById('pda-stack');
+  stackEl.innerHTML = sim.stack.length === 0
+    ? '<div style="color:var(--muted);font-size:0.8rem;font-family:\'JetBrains Mono\',monospace">empty</div>'
+    : [...sim.stack].reverse().map((s,i) =>
+        `<div class="stack-item" style="${i===0?'background:rgba(0,255,204,0.15);border-color:var(--accent);color:var(--accent)':''}">${s}</div>`
+      ).join('');
+  document.getElementById('stack-size-label').textContent = `depth: ${sim.stack.length}`;
+}
+
+function renderConfig() {
+  document.getElementById('pda-config').innerHTML =
+    `<div style="margin-bottom:6px">State: <span style="color:var(--accent)">${sim.state}</span> ${pda.accept.includes(sim.state)?'<span style="color:var(--success)">(accept)</span>':''}</div>
+     <div style="margin-bottom:6px">Stack: <span style="color:var(--accent2)">[${sim.stack.join(' ')}]</span></div>
+     <div>Remaining: <span style="color:var(--text)">"${sim.input.slice(sim.pos).join('')}"</span></div>`;
+}
+
+function resetPDA() {
+  sim = { active:false, state:'', pos:0, stack:[], input:[] };
+  document.getElementById('pda-viz').style.display = 'none';
+  document.getElementById('pda-log-panel').style.display = 'none';
+}
+
+function addLog(msg, cls='') {
+  const log = document.getElementById('pda-log');
+  log.innerHTML += `<div class="log-entry ${cls}">&gt; ${msg}</div>`;
+  log.scrollTop = log.scrollHeight;
+}
+
+// Pre-built PDAs
+function loadAnBn() {
+  document.getElementById('pda-states').value = 'q0, q1, q2';
+  document.getElementById('pda-alpha').value  = 'a, b';
+  document.getElementById('pda-stack-alpha').value = 'A, Z';
+  document.getElementById('pda-start').value  = 'q0';
+  document.getElementById('pda-accept').value = 'q2';
+  document.getElementById('pda-z0').value     = 'Z';
+  buildPDA();
+  pda.trans = [
+    { from:'q0', sym:'a', pop:'Z', push:'AZ', to:'q0' },
+    { from:'q0', sym:'a', pop:'A', push:'AA', to:'q0' },
+    { from:'q0', sym:'b', pop:'A', push:'ε',  to:'q1' },
+    { from:'q1', sym:'b', pop:'A', push:'ε',  to:'q1' },
+    { from:'q1', sym:'ε', pop:'Z', push:'Z',  to:'q2' },
+  ];
+  renderRules();
+  document.getElementById('pda-input').value = 'aaabbb';
+}
+
+function loadPalindrome() {
+  document.getElementById('pda-states').value = 'q0, q1, q2';
+  document.getElementById('pda-alpha').value  = 'a, b';
+  document.getElementById('pda-stack-alpha').value = 'A, B, Z';
+  document.getElementById('pda-start').value  = 'q0';
+  document.getElementById('pda-accept').value = 'q2';
+  document.getElementById('pda-z0').value     = 'Z';
+  buildPDA();
+  pda.trans = [
+    { from:'q0', sym:'a', pop:'ε', push:'A',  to:'q0' },
+    { from:'q0', sym:'b', pop:'ε', push:'B',  to:'q0' },
+    { from:'q0', sym:'ε', pop:'ε', push:'ε',  to:'q1' },
+    { from:'q1', sym:'a', pop:'A', push:'ε',  to:'q1' },
+    { from:'q1', sym:'b', pop:'B', push:'ε',  to:'q1' },
+    { from:'q1', sym:'ε', pop:'Z', push:'Z',  to:'q2' },
+  ];
+  renderRules();
+  document.getElementById('pda-input').value = 'abba';
+}
+
+function loadWWR() {
+  document.getElementById('pda-states').value = 'q0, q1, q2';
+  document.getElementById('pda-alpha').value  = 'a, b';
+  document.getElementById('pda-stack-alpha').value = 'A, B, Z';
+  document.getElementById('pda-start').value  = 'q0';
+  document.getElementById('pda-accept').value = 'q2';
+  document.getElementById('pda-z0').value     = 'Z';
+  buildPDA();
+  pda.trans = [
+    { from:'q0', sym:'a', pop:'ε', push:'A',  to:'q0' },
+    { from:'q0', sym:'b', pop:'ε', push:'B',  to:'q0' },
+    { from:'q0', sym:'ε', pop:'ε', push:'ε',  to:'q1' },
+    { from:'q1', sym:'a', pop:'A', push:'ε',  to:'q1' },
+    { from:'q1', sym:'b', pop:'B', push:'ε',  to:'q1' },
+    { from:'q1', sym:'ε', pop:'Z', push:'Z',  to:'q2' },
+  ];
+  renderRules();
+  document.getElementById('pda-input').value = 'aabbaa';
+}
+</script>
+</body>
+</html>
