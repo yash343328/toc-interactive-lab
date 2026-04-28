@@ -102,11 +102,9 @@ cd toc-interactive-lab
 
 ## 📸 Preview Image
 
-Place your screenshot here:
-
-```
-assets/preview.png
-```
+<p align="center">
+  <img src="assets/Preview.png" width="800"/>
+</p>
 ---
 
 ## 🛠️ Tech Stack
